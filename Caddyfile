@@ -1,5 +1,6 @@
 {
 	email {$ACME_EMAIL:admin@example.com}
+	default_sni {$DOMAIN}
 }
 
 {$DOMAIN} {
