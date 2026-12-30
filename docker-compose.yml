@@ -126,6 +126,7 @@ services:
     environment:
       DOMAIN: ${DOMAIN:?DOMAIN is required}
       ACME_EMAIL: ${ACME_EMAIL:-admin@example.com}
+      ACME_PROFILE: ${ACME_PROFILE:-classic}
       TZ: ${TZ:-Asia/Shanghai}
     ports:
       - "80:80"

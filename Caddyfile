@@ -3,6 +3,12 @@
 }
 
 {$DOMAIN} {
+	tls {
+		issuer acme {
+			profile {$ACME_PROFILE:classic}
+		}
+	}
+
 	encode zstd gzip
 
 	header {
