@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>微澜 · 本地日志分析</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="analyzer.js"></script>
+  <script defer src="review.js"></script>
+  <script defer src="page.js"></script>
+</head>
+<body>
+  <header><div class="wrap">
+    <strong><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 17h5l4-12 6 22 5-15 3 5h3"/></svg>微澜 <span>日志工作台</span></strong>
+    <span class="offline">本地处理 · 无需联网</span>
+  </div></header>
+  <main class="wrap">
+    <div class="intro">
+      <div><h1>日志分析与复核</h1><p>从异常统计追问到原始证据，点击行号回看现场。</p></div>
+      <button id="demo">载入示例</button>
+    </div>
+    <div class="grid">
+      <div class="column">
+      <section>
+        <div class="top"><h2><label for="source">日志输入</label></h2><span id="origin"></span></div>
+        <textarea id="source" aria-describedby="formats" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" wrap="off" placeholder="粘贴日志，或从本机选择文件…"></textarea>
+        <div class="row">
+          <input type="file" id="file" accept=".log,.txt,.jsonl,.ndjson" hidden>
+          <button id="open">选择文件</button>
+          <button id="clear" class="plain">清空</button>
+          <button id="run" class="primary">开始分析 <span aria-hidden="true">→</span></button>
+        </div>
+        <p id="formats">UTF-8 文本或逐行 JSON · 最多 2 MiB / 50,000 行</p>
+        <p id="error" role="alert" hidden></p>
+        <details class="help">
+          <summary>可识别的格式与规则</summary>
+          <p>每行一条，支持行首级别，可带时间戳。如 <code>10:03:24 [ERROR] timeout</code>。JSON 使用 level、severity 或 log_level，正文使用 message 或 msg。</p>
+          <p>只对错误和警告按关键词归类，每行只计入首个匹配项。未识别的记录需人工复核。规则匹配不能确认根因或排除风险。</p>
+        </details>
+      </section>
+      <section id="events" hidden>
+        <h2>关键时间线</h2>
+        <p>按原文顺序列出每类异常首尾和相关连接记录。</p>
+        <div id="timeline"></div>
+        <p id="recovery"></p>
+      </section>
+      </div>
+      <div class="column">
+      <section id="chat">
+        <div class="top"><h2>追问日志 <span class="chip">离线规则</span></h2><button class="plain" id="newChat">清除对话</button></div>
+        <div id="thread" role="log" aria-label="复核问答" aria-live="polite"></div>
+        <div id="suggestions">
+          <button>先看哪一项？</button><button>在哪几行？</button><button>恢复了吗？</button><button>怎么办？</button>
+        </div>
+        <div class="ask">
+          <input id="question" aria-label="询问日志" maxlength="800" autocomplete="off" spellcheck="false" placeholder="例如，数据库超时在哪一行？">
+          <button id="ask" class="primary">发送</button>
+        </div>
+      </section>
+      <section id="report">
+        <div class="top"><h2>分析报告</h2><span id="badge">本地规则</span></div>
+        <details id="progress" open>
+          <summary><span id="state" role="status">等待输入</span><span id="elapsed"></span></summary>
+          <ol>
+            <li>读取日志级别<small></small></li>
+            <li>归类错误与警告<small></small></li>
+            <li>整理证据行号<small></small></li>
+          </ol>
+          <p id="overview"></p>
+        </details>
+        <dl>
+          <div><dt>非空记录</dt><dd id="total">—</dd></div>
+          <div><dt>错误</dt><dd id="errors">—</dd></div>
+          <div><dt>警告</dt><dd id="warnings">—</dd></div>
+          <div><dt>未识别</dt><dd id="unknown">—</dd></div>
+        </dl>
+        <h3>复核建议</h3>
+        <div id="findings"></div>
+        <p id="hint">分析完成后，这里将显示异常分类与对应行号。</p>
+        <div class="exports">
+          <button id="technical" disabled>导出技术报告</button>
+          <button id="brief" disabled>导出管理简报</button>
+        </div>
+        <details id="expert" hidden>
+          <summary>可选 · DeepSeek 在线复核</summary>
+          <p>仅发送下列计数，可能产生费用。日志原文、行号、时间及提问保留在本机。模型意见需人工核实。</p>
+          <p id="preview"></p>
+          <div class="ask">
+            <input type="password" id="localKey" autocomplete="off" aria-label="终端中的本机临时密钥" placeholder="终端的临时密钥，勿填上游密钥">
+            <button id="consult">发送统计</button>
+          </div>
+          <p id="advice" role="status"></p>
+        </details>
+      </section>
+      </div>
+    </div>
+    <footer>仅在当前页面处理 · 不上传日志 · 未调用模型</footer>
+  </main>
+</body>
+</html>

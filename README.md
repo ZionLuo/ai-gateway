@@ -16,6 +16,8 @@ scripts/backup.sh         pg_dump + data/ 打包，保留 7 份
 scripts/healthcheck.sh    探活（/health），可接 cron 告警
 .github/workflows/deploy.yml  push main 自动部署（需配 SSH Secrets）
 docs/COMPLIANCE.md        境内对外合规清单（上线前必读）
+aegis-api/                只读防御模型增强层（OpenAI Chat + Responses API）
+log-review/               本地日志分析与复核工作台
 ```
 
 ## 上线顺序
@@ -54,6 +56,24 @@ curl -s http://localhost:8080/health
 ```
 
 本地数据在 `data-dev/`，已被 gitignore，不会误提交。
+
+## 专用模型 API（Aegis）
+
+`aegis-api/` 把普通 OpenAI 兼容上游模型包装成可通过 `sk-` 调用的只读防御分析模型：
+
+- 对外模型名默认 `aegis-pro`，支持 `/v1/models`、`/v1/chat/completions`、`/v1/responses`。
+- 本地先做只读日志规则预分析，再把统计、证据行号和防御提示交给上游模型。
+- 开发 compose 映射 `127.0.0.1:8789`；生产 compose 只在 Docker 内网暴露，不写宿主机端口。
+- 只提供只读防御分析，不提供主动扫描或渗透能力；详见 `aegis-api/README.md`。
+
+本地直连运行（不配置上游时为离线规则模式）：
+
+```powershell
+$env:AEGIS_API_KEY = "sk-local-change-me"
+node aegis-api/server.cjs
+```
+
+接入 sub2api 时，在后台创建 OpenAI 兼容渠道：Base URL 填 `http://aegis-api:8789/v1`，API Key 填 `.env` 的 `AEGIS_API_KEY`，模型填 `aegis-pro`。
 
 ## 自动部署（可选）
 

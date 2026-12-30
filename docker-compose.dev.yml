@@ -22,8 +22,8 @@ services:
       REDIS_DB: "0"
       ADMIN_EMAIL: admin@example.com
       ADMIN_PASSWORD: Admin@123456
-      JWT_SECRET: dev-only-jwt-secret-change-me
-      TOTP_ENCRYPTION_KEY: dev-only-totp-key-change-me
+      JWT_SECRET: fa205013a5b60d5b468e472313137155197abaa747ddb12978fb7630329c73eb
+      TOTP_ENCRYPTION_KEY: fa205013a5b60d5b468e472313137155197abaa747ddb12978fb7630329c73eb
       TZ: Asia/Shanghai
     volumes:
       - ./data-dev/data:/app/data
@@ -74,6 +74,34 @@ services:
     networks:
       - dev
 
+  # ---------------- Aegis API（只读防御模型增强层；使用 AEGIS_UPSTREAM_* 调用上游） ----------------
+  aegis-api:
+    build:
+      context: .
+      dockerfile: aegis-api/Dockerfile
+    container_name: aegis-api-dev
+    restart: unless-stopped
+    environment:
+      AEGIS_HOST: 0.0.0.0
+      AEGIS_PORT: "8789"
+      AEGIS_API_KEY: ${AEGIS_API_KEY:-sk-dev-aegis}
+      AEGIS_MODEL: ${AEGIS_MODEL_NAME:-aegis-pro}
+      AEGIS_UPSTREAM_BASE_URL: ${AEGIS_UPSTREAM_BASE_URL:-https://api.deepseek.com/v1}
+      AEGIS_UPSTREAM_API_KEY: ${AEGIS_UPSTREAM_API_KEY:-}
+      AEGIS_UPSTREAM_MODEL: ${AEGIS_UPSTREAM_MODEL:-deepseek-chat}
+      AEGIS_UPSTREAM_TIMEOUT_MS: "180000"
+    ports:
+      - "127.0.0.1:8789:8789"   # 仅本机调试用；生产 compose 不映射
+    expose:
+      - "8789"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-T", "5", "-O", "/dev/null", "http://127.0.0.1:8789/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    networks:
+      - dev
 networks:
   dev:
     driver: bridge

@@ -19,6 +19,9 @@ git pull --ff-only
 echo "==> pull images"
 $COMPOSE pull
 
+echo "==> build local images"
+$COMPOSE build
+
 echo "==> up -d"
 $COMPOSE up -d --remove-orphans
 

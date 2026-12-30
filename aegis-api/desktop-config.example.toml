@@ -1,0 +1,12 @@
+# 本地开发示例：把 Aegis API 作为 Codex Desktop 的模型提供方。
+# 仅用于参考，请按需合并到你自己的 config.toml；不要把生产密钥提交到仓库。
+model_provider = "Aegis"
+model = "aegis-pro"
+
+[model_providers.Aegis]
+name = "Aegis"
+base_url = "http://127.0.0.1:8789/v1"
+model_catalog_url = "http://127.0.0.1:8789/v1/models"
+wire_api = "responses"
+requires_openai_auth = false
+experimental_bearer_token = "sk-dev-aegis"

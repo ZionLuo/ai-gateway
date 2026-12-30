@@ -142,6 +142,37 @@ services:
     networks:
       - gateway
 
+  # ---------------- Aegis API（只读防御模型增强层；全部内网） ----------------
+  aegis-api:
+    build:
+      context: .
+      dockerfile: aegis-api/Dockerfile
+    container_name: aegis-api
+    restart: unless-stopped
+    environment:
+      AEGIS_HOST: 0.0.0.0
+      AEGIS_PORT: "8789"
+      AEGIS_API_KEY: ${AEGIS_API_KEY:?AEGIS_API_KEY is required}
+      AEGIS_MODEL: ${AEGIS_MODEL_NAME:-aegis-pro}
+      AEGIS_UPSTREAM_BASE_URL: ${AEGIS_UPSTREAM_BASE_URL:-https://api.deepseek.com/v1}
+      AEGIS_UPSTREAM_API_KEY: ${AEGIS_UPSTREAM_API_KEY:?AEGIS_UPSTREAM_API_KEY is required}
+      AEGIS_UPSTREAM_MODEL: ${AEGIS_UPSTREAM_MODEL:-deepseek-chat}
+      AEGIS_UPSTREAM_TIMEOUT_MS: "180000"
+    expose:
+      - "8789"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-T", "5", "-O", "/dev/null", "http://127.0.0.1:8789/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "3"
+    networks:
+      - gateway
 volumes:
   caddy_data:
   caddy_config:
