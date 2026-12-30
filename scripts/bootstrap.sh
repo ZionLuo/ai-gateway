@@ -27,6 +27,6 @@ cat <<'EOF'
 
 完成。下一步：
   1) mkdir -p ~/ai-gateway && git clone <你的仓库地址> ~/ai-gateway
-  2) cd ~/ai-gateway && cp .env.example .env && 编辑 .env（域名/邮箱/SESSION_SECRET）
+  2) cd ~/ai-gateway && cp .env.example .env && 编辑 .env（域名/邮箱/四个密钥）
   3) bash scripts/deploy.sh
 EOF

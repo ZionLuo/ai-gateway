@@ -8,26 +8,28 @@
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options "nosniff"
-		X-Frame-Options "SAMEORIGIN"
-		Referrer-Policy "no-referrer"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
 		-Server
 	}
 
-	# ---- 管理后台保护（强烈建议启用其中一种）----
-	# 方式 A：只允许自己的出口 IP 访问后台接口 /api/*（把 1.2.3.4 换成你的 IP）
+	# ---- 管理后台接口保护（强烈建议启用其中一种）----
+	# 后台 API 都在 /api/v1/admin* 下（面板路径 /dashboard）
+	# 方式 A：只允许自己的出口 IP 访问后台 API
+	# 注意：若前面还套了 Cloudflare，remote_ip 会是 CF 节点 IP，
+	#       需要改成在 Cloudflare 侧做 WAF / Access 规则，或配 trusted_proxies
 	# @admin {
-	# 	path /api/* /admin*
+	# 	path /api/v1/admin*
 	# 	not remote_ip 1.2.3.4
 	# }
 	# respond @admin 403
 
-	# 方式 B：给后台接口加 Basic Auth（密码用 caddy hash-password 生成）
-	# basic_auth {
-	# 	path /api/* /admin*
+	# 方式 B：给后台 API 加 Basic Auth（密码用 caddy hash-password 生成）
+	# basic_auth /api/v1/admin* {
 	# 	admin $2a$14$REPLACE_WITH_HASH
 	# }
 
-	reverse_proxy new-api:3000 {
+	reverse_proxy sub2api:8080 {
 		header_up X-Real-IP {remote_host}
 	}
 

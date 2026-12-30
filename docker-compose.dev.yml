@@ -1,14 +1,79 @@
-# 本地开发：只起 new-api，不占 80/443
-# 用法：docker compose -f docker-compose.dev.yml up -d
+# 本地开发：sub2api + postgres + redis，不占 80/443，数据放 ./data-dev/
+# 用法：docker-compose -f docker-compose.dev.yml up -d  ->  http://localhost:8080
 services:
-  new-api:
-    image: ${NEW_API_IMAGE:-calciumion/new-api:latest}
-    container_name: new-api-dev
+  sub2api:
+    image: ${SUB2API_IMAGE:-weishaw/sub2api:latest}
+    container_name: sub2api-dev
     restart: unless-stopped
     environment:
+      AUTO_SETUP: "true"
+      SERVER_HOST: 0.0.0.0
+      SERVER_PORT: "8080"
+      SERVER_MODE: release
+      DATABASE_HOST: postgres
+      DATABASE_PORT: "5432"
+      DATABASE_USER: sub2api
+      DATABASE_PASSWORD: dev-password
+      DATABASE_DBNAME: sub2api
+      DATABASE_SSLMODE: disable
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: dev-password
+      REDIS_DB: "0"
+      ADMIN_EMAIL: admin@example.com
+      ADMIN_PASSWORD: Admin@123456
+      JWT_SECRET: dev-only-jwt-secret-change-me
+      TOTP_ENCRYPTION_KEY: dev-only-totp-key-change-me
       TZ: Asia/Shanghai
-      SESSION_SECRET: dev-only-secret-do-not-use-in-prod
     volumes:
-      - ./data-dev:/data
+      - ./data-dev/data:/app/data
     ports:
-      - "3000:3000"
+      - "127.0.0.1:8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - dev
+
+  postgres:
+    image: postgres:18-alpine
+    container_name: sub2api-dev-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: sub2api
+      POSTGRES_PASSWORD: dev-password
+      POSTGRES_DB: sub2api
+      PGDATA: /var/lib/postgresql/data
+    volumes:
+      - ./data-dev/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sub2api -d sub2api"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - dev
+
+  redis:
+    image: redis:8-alpine
+    container_name: sub2api-dev-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "dev-password"]
+    environment:
+      REDISCLI_AUTH: dev-password
+    volumes:
+      - ./data-dev/redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - dev
+
+networks:
+  dev:
+    driver: bridge

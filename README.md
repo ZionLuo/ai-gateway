@@ -1,26 +1,26 @@
 # ai-gateway
 
-基于 [new-api](https://github.com/Calcium-Ion/new-api) 的 LLM API 中转站（境内服务器 / 对外提供服务）。
-Caddy 自动 HTTPS，Docker Compose 一键起，配置与数据分离（数据不进仓库）。
+基于 [sub2api](https://github.com/Wei-Shaw/sub2api) 的 LLM API 中转站（境内服务器 / 对外提供服务）。
+sub2api = Go 后端 + Vue3 面板 + PostgreSQL + Redis；Caddy 自动 HTTPS；配置与数据分离（数据不进仓库）。
 
 ## 目录
 
 ```
-docker-compose.yml        生产编排（new-api + caddy）
-docker-compose.dev.yml    本地联调（只起 new-api，3000 端口）
-Caddyfile                 反代 + 自动 HTTPS + 管理接口保护（默认注释）
+docker-compose.yml        生产：sub2api + postgres + redis + caddy
+docker-compose.dev.yml    本地联调：sub2api + postgres + redis（8080 端口，数据在 data-dev/）
+Caddyfile                 反代 + 自动 HTTPS + 后台接口保护（默认注释）
 .env.example              配置模板（复制成 .env 后填写，.env 不入库）
 scripts/bootstrap.sh      新服务器一次性初始化（Docker、防火墙）
 scripts/deploy.sh         拉代码 + 拉镜像 + 重启 + 健康检查
-scripts/backup.sh         备份 data/，保留 7 份
-scripts/healthcheck.sh    探活，可接 cron 告警
+scripts/backup.sh         pg_dump + data/ 打包，保留 7 份
+scripts/healthcheck.sh    探活（/health），可接 cron 告警
 .github/workflows/deploy.yml  push main 自动部署（需配 SSH Secrets）
 docs/COMPLIANCE.md        境内对外合规清单（上线前必读）
 ```
 
 ## 上线顺序
 
-1. **先办备案**：域名 ICP 备案（境内服务器 80/443 未备案会被云厂商拦截）。经营性收费还需要增值电信业务经营许可证。详见 `docs/COMPLIANCE.md`。
+1. **先办备案**：域名 ICP 备案（境内服务器 80/443 未备案会被云厂商拦截）。经营性收费还需要增值电信业务经营许可证；面向境内公众提供生成式 AI 服务需向省级网信办备案/登记。详见 `docs/COMPLIANCE.md`。
 2. 服务器初始化（Ubuntu，root）：
    ```bash
    sudo bash scripts/bootstrap.sh
@@ -29,15 +29,16 @@ docs/COMPLIANCE.md        境内对外合规清单（上线前必读）
    ```bash
    mkdir -p ~/ai-gateway && git clone <repo> ~/ai-gateway && cd ~/ai-gateway
    cp .env.example .env
-   # 编辑 .env：DOMAIN / ACME_EMAIL / SESSION_SECRET=$(openssl rand -hex 32)
+   # 编辑 .env：DOMAIN / ACME_EMAIL / POSTGRES_PASSWORD / REDIS_PASSWORD / JWT_SECRET / TOTP_ENCRYPTION_KEY
+   # （密钥生成：openssl rand -hex 32）
    chmod 600 .env
    ```
 4. 启动：
    ```bash
    bash scripts/deploy.sh
    ```
-5. 浏览器打开 `https://<DOMAIN>` 进入管理后台，**立刻改默认管理员密码**（默认 `root/123456`）。
-6. 后台配置：渠道（上游 API）→ 模型映射 → 令牌/用户 → 关闭公开注册 → 限流与额度。
+5. 浏览器打开 `https://<DOMAIN>` → 首次进入 **SetupWizard 安装向导**（或自动完成初始化），用 `.env` 里的 `ADMIN_EMAIL` / `ADMIN_PASSWORD` 登录后台（留空则随机密码打印在 `docker compose logs sub2api`）。
+6. 后台配置：上游账号（OAuth 订阅账号 / API Key 类型渠道）→ 分组/定价 → 用户注册策略（建议**关掉公开注册**或加邀请码）→ 限流与并发 → 支付（如需：EasyPay/支付宝/微信/Stripe）。
 7. 加 cron：
    ```cron
    0 3 * * * cd ~/ai-gateway && bash scripts/backup.sh >> backups/backup.log 2>&1
@@ -47,10 +48,9 @@ docs/COMPLIANCE.md        境内对外合规清单（上线前必读）
 ## 本地开发
 
 ```bash
-cp .env.example .env
-docker compose -f docker-compose.dev.yml up -d
-# 打开 http://localhost:3000
-curl -s http://localhost:3000/api/status
+docker-compose -f docker-compose.dev.yml up -d
+# 打开 http://localhost:8080  （dev 管理员：admin@example.com / Admin@123456，仅本地）
+curl -s http://localhost:8080/health
 ```
 
 本地数据在 `data-dev/`，已被 gitignore，不会误提交。
@@ -63,12 +63,13 @@ curl -s http://localhost:3000/api/status
 ## 回滚
 
 - 配置回滚：`git revert <commit> && bash scripts/deploy.sh`
-- 镜像回滚：把 `.env` 里的 `NEW_API_IMAGE` 改回上一个 tag，再 `bash scripts/deploy.sh`
-- 数据回滚：从 `backups/` 取对应日期压缩包解压回 `data/` 后重启
+- 镜像回滚：把 `.env` 里的 `SUB2API_IMAGE` 改回上一个 tag，再 `bash scripts/deploy.sh`
+- 数据回滚：`gunzip -c backups/db-<时间>.sql.gz | docker compose exec -T postgres psql -U sub2api -d sub2api`，再 `docker compose restart sub2api`
 
 ## 安全要点
 
-- `.env`、`data/` 永远不要提交；仓库保持 **private**。
-- 生产管理后台建议在 `Caddyfile` 里启用「IP 白名单」或「Basic Auth」（文件里有注释好的模板）。
-- 服务器只开 22/80/443，SSH 仅密钥登录。
+- `.env`、`data/`、`postgres_data/`、`redis_data/` 永远不要提交；仓库保持 **private**。
+- 生产管理后台接口（`/api/v1/admin*`）建议在 `Caddyfile` 里启用「IP 白名单」或「Basic Auth」（文件里有注释好的模板）。
+- 管理员账号密码用强密码并开启 2FA（TOTP）。
+- 服务器只开 22/80/443，SSH 仅密钥登录；postgres/redis 不映射到宿主机。
 - 镜像 tag 固定，不用 `latest` 长期裸跑。
