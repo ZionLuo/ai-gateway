@@ -1,0 +1,23 @@
+# 密钥与环境
+.env
+.env.*
+!.env.example
+
+# 运行时数据
+data/
+data-dev/
+backups/
+caddy_data/
+caddy_config/
+
+# 日志与数据库
+*.log
+*.db
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
+
+# 系统
+.DS_Store
+Thumbs.db

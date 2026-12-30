@@ -1,0 +1,14 @@
+# 本地开发：只起 new-api，不占 80/443
+# 用法：docker compose -f docker-compose.dev.yml up -d
+services:
+  new-api:
+    image: ${NEW_API_IMAGE:-calciumion/new-api:latest}
+    container_name: new-api-dev
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Shanghai
+      SESSION_SECRET: dev-only-secret-do-not-use-in-prod
+    volumes:
+      - ./data-dev:/data
+    ports:
+      - "3000:3000"

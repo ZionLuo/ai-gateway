@@ -1,0 +1,40 @@
+{
+	email {$ACME_EMAIL:admin@example.com}
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "no-referrer"
+		-Server
+	}
+
+	# ---- 管理后台保护（强烈建议启用其中一种）----
+	# 方式 A：只允许自己的出口 IP 访问后台接口 /api/*（把 1.2.3.4 换成你的 IP）
+	# @admin {
+	# 	path /api/* /admin*
+	# 	not remote_ip 1.2.3.4
+	# }
+	# respond @admin 403
+
+	# 方式 B：给后台接口加 Basic Auth（密码用 caddy hash-password 生成）
+	# basic_auth {
+	# 	path /api/* /admin*
+	# 	admin $2a$14$REPLACE_WITH_HASH
+	# }
+
+	reverse_proxy new-api:3000 {
+		header_up X-Real-IP {remote_host}
+	}
+
+	log {
+		output file /data/access.log {
+			roll_size 50MB
+			roll_keep 10
+		}
+	}
+}
