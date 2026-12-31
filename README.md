@@ -16,6 +16,7 @@ scripts/backup.sh         pg_dump + data/ 打包，保留 7 份
 scripts/healthcheck.sh    探活（/health），可接 cron 告警
 .github/workflows/deploy.yml  push main 自动部署（需配 SSH Secrets）
 docs/COMPLIANCE.md        境内对外合规清单（上线前必读）
+docs/PAYMENT.md           支付：支付宝官方直连（公钥模式）配置
 aegis-api/                只读防御模型增强层（OpenAI Chat + Responses API）
 log-review/               本地日志分析与复核工作台
 ```
@@ -40,7 +41,7 @@ log-review/               本地日志分析与复核工作台
    bash scripts/deploy.sh
    ```
 5. 浏览器打开 `https://<DOMAIN>` → 首次进入 **SetupWizard 安装向导**（或自动完成初始化），用 `.env` 里的 `ADMIN_EMAIL` / `ADMIN_PASSWORD` 登录后台（留空则随机密码打印在 `docker compose logs sub2api`）。
-6. 后台配置：上游账号（OAuth 订阅账号 / API Key 类型渠道）→ 分组/定价 → 用户注册策略（建议**关掉公开注册**或加邀请码）→ 限流与并发 → 支付（如需：EasyPay/支付宝/微信/Stripe）。
+6. 后台配置：上游账号（OAuth 订阅账号 / API Key 类型渠道）→ 分组/定价 → 用户注册策略（建议**关掉公开注册**或加邀请码）→ 限流与并发 → 支付（只接**支付宝官方直连**，公钥模式，见 `docs/PAYMENT.md`）。
 7. 加 cron：
    ```cron
    0 3 * * * cd ~/ai-gateway && bash scripts/backup.sh >> backups/backup.log 2>&1
@@ -85,6 +86,16 @@ node aegis-api/server.cjs
 - `SKT_ADAPTER_FORCE_ENGLISH=0` 会变成「上游原文直接翻中文」：实测翻译步会改写答案甚至翻错，不建议。
 - `SKT_ADAPTER_TRANSLATE_TO=` 留空则关闭翻译、直接返回上游原语言（英文/韩文不定）：最快且不改写，但语言混杂。
 - 上游是第三方匿名入口，不稳定，建议低并发、可随时停用。
+
+## 支付（支付宝官方直连）
+
+只接**支付宝官方直连**（公钥模式），不接易支付等第三方聚合——第三方要提交身份证等资料，信息暴露面大；官方直连的密钥自己生成，只把应用公钥交给支付宝。
+
+- 前置：**营业执照（企业或个体工商户）** + 已备案域名（支付宝签约要核对主体）；对外收费还需经营性 ICP 许可证，见 `docs/COMPLIANCE.md`。
+- 后台路径：设置 → 支付设置 → 启用支付 → 启用的服务商只勾「支付宝官方」→ 前台「支付宝」来源选「支付宝官方」→ 服务商管理 → 添加服务商 → 填 AppID / 应用私钥 / 支付宝公钥。
+- 加签方式选「公钥」，不要选「公钥证书」（sub2api 只支持公钥模式）；应用必须已上线、签约当面付 / 电脑网站支付 / 手机网站支付；沙箱密钥不能用。
+- 回调地址：`https://<DOMAIN>/api/v1/payment/webhook/alipay`（系统按站点域名自动生成，Caddy 已给 HTTPS）。
+- 完整步骤、支付流程、排错表：`docs/PAYMENT.md`。
 
 ## 自动部署（可选）
 
