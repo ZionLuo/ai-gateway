@@ -15,16 +15,16 @@ PORT="${PORT:-8080}"
 
 echo "==> git pull"
 pulled=0
-for attempt in 1 2 3 4 5; do
-  if git pull --ff-only; then
+for attempt in 1 2 3 4; do
+  if timeout 45 git pull --ff-only; then
     pulled=1
     break
   fi
-  echo "git pull failed (attempt ${attempt}/5), retry in 5s..." >&2
+  echo "git pull failed (attempt ${attempt}/4), retry in 5s..." >&2
   sleep 5
 done
 if [[ "$pulled" != "1" ]]; then
-  echo "git pull failed after 5 attempts (GitHub 连接不稳定？)" >&2
+  echo "git pull failed after 4 attempts (GitHub 连接不稳定？)" >&2
   exit 1
 fi
 
