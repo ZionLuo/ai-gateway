@@ -47,3 +47,33 @@
 		}
 	}
 }
+
+# ---------------- PerPay（个人支付宝收款码查账，pay.<DOMAIN>） ----------------
+{$PAY_DOMAIN:pay.example.com} {
+	tls {
+		issuer acme {
+			profile {$ACME_PROFILE:classic}
+		}
+	}
+
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+
+	reverse_proxy perpay:6190 {
+		header_up X-Real-IP {remote_host}
+	}
+
+	log {
+		output file /data/pay-access.log {
+			roll_size 50MB
+			roll_keep 10
+		}
+	}
+}
