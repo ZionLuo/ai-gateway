@@ -115,3 +115,35 @@ node aegis-api/server.cjs
 - 管理员账号密码用强密码并开启 2FA（TOTP）。
 - 服务器只开 22/80/443，SSH 仅密钥登录；postgres/redis 不映射到宿主机。
 - 镜像 tag 固定，不用 `latest` 长期裸跑。
+
+## Vibe Pay 买断接入（服务端适配器）
+
+`vibe-pay-buyout/` 是服务端适配器，用于接入 Vibe Pay direct 买断商品。默认商品配置：
+
+```text
+VIBE_PAY_OUT_PRODUCT_ID=DIRECT_0818ab29b9ce3042b8744ef1b01fa900
+```
+
+适配器只调用服务端前缀 `alipay.aipay.nowpaydirect.`：
+
+- `charge.query`：按 `outProductId` 和 `externalBuyerId` 查询商品/购买状态
+- `purchase.consult`：查询用户在该商品上的购买权益
+
+`externalBuyerId` 必须使用应用内用户 ID，不要使用邮箱或 API key。
+
+适配器内部接口（仅 Docker 内网）：
+
+- `GET /v1/purchase/status?externalBuyerId=<user-id>`
+- `POST /v1/purchase/consult`
+- `GET /v1/purchase/charge`
+
+启用前必须在服务器 `.env` 填写 Vibe Pay 网关地址和密钥，并生成内部调用 key：
+
+```env
+VIBE_PAY_BASE_URL=<vibe-pay-gateway-base-url>
+VIBE_PAY_API_KEY_UPSTREAM=<vibe-pay-gateway-key>
+VIBE_PAY_API_KEY=<internal-key>
+VIBE_PAY_OUT_PRODUCT_ID=DIRECT_0818ab29b9ce3042b8744ef1b01fa900
+```
+
+适配器不会自动把模型请求变成已购买权益；接入业务层仍应在模型调用前先查此状态，再决定是否放行买断权益。适配器默认只在内网暴露，不要直接用 Caddy 暴露到公网。

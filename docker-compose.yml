@@ -175,6 +175,42 @@ services:
         max-file: "3"
     networks:
       - gateway
+  # ---------------- Vibe Pay buyout adapter（仅 Docker 内网） ----------------
+  vibe-pay-buyout:
+    build:
+      context: ./vibe-pay-buyout
+      dockerfile: Dockerfile
+    container_name: vibe-pay-buyout
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      VIBE_PAY_HOST: 0.0.0.0
+      VIBE_PAY_PORT: "8795"
+      VIBE_PAY_API_KEY: ${VIBE_PAY_API_KEY:-}
+      VIBE_PAY_BASE_URL: ${VIBE_PAY_BASE_URL:-}
+      VIBE_PAY_API_KEY_UPSTREAM: ${VIBE_PAY_API_KEY_UPSTREAM:-}
+      VIBE_PAY_OUT_PRODUCT_ID: ${VIBE_PAY_OUT_PRODUCT_ID:-DIRECT_0818ab29b9ce3042b8744ef1b01fa900}
+      VIBE_PAY_STATE_FILE: /data/vibe-pay-state.json
+      VIBE_PAY_TIMEOUT_MS: ${VIBE_PAY_TIMEOUT_MS:-15000}
+    volumes:
+      - vibe_pay_data:/data
+    expose:
+      - "8795"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-T", "5", "-O", "/dev/null", "http://127.0.0.1:8795/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "3"
+    networks:
+      - gateway
+
   # ---------------- SKT 免费模型适配器（OpenAI 兼容；仅 Docker 内网） ----------------
   skt-adapter:
     build:
@@ -209,6 +245,7 @@ services:
     networks:
       - gateway
 volumes:
+  vibe_pay_data:
   caddy_data:
   caddy_config:
 
