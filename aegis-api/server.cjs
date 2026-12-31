@@ -3,6 +3,7 @@
 const http = require("node:http");
 const { randomBytes, timingSafeEqual } = require("node:crypto");
 const engine = require("./engine.cjs");
+const securityService = require("./security-service.cjs");
 
 const DEFAULT_PORT = 8789;
 const DEFAULT_MAX_BODY = 4 * 1024 * 1024;
@@ -21,7 +22,8 @@ function createAegisServer(options = {}) {
     apiKey: (options.upstreamApiKey || "").trim(),
     model: (options.upstreamModel || "").trim(),
     timeoutMs: options.upstreamTimeoutMs || 180000,
-    fetchImpl: options.fetchImpl || fetch
+    fetchImpl: options.fetchImpl || fetch,
+    toolFetch: options.toolFetch || options.fetchImpl || fetch
   };
   const upstreamReady = Boolean(upstream.baseUrl && upstream.apiKey && upstream.model);
   const sessions = new Map();
@@ -490,7 +492,7 @@ function createAegisServer(options = {}) {
           status: "ok",
           model,
           mode: upstreamReady ? "enhanced" : "offline",
-          endpoints: ["/v1/models", "/v1/chat/completions", "/v1/responses"]
+          endpoints: ["/v1/models", "/v1/chat/completions", "/v1/responses", "/v1/security/check"]
         });
       }
       if (!authorized(request)) {
@@ -502,12 +504,25 @@ function createAegisServer(options = {}) {
           data: [{ id: model, object: "model", created: Math.floor(Date.now() / 1000), owned_by: "aegis" }]
         });
       }
+      if (request.method === "POST" && url.pathname === "/v1/security/check") {
+        const body = await readJson(request);
+        const result = await securityService.performSecurityCheck(body, {
+          fetchImpl: upstream.fetchImpl,
+          toolFetch: upstream.toolFetch,
+          allowlist: options.allowlist || process.env.AEGIS_ALLOWED_DOMAINS || "example.com",
+          upstreamBaseUrl: upstream.baseUrl,
+          upstreamApiKey: upstream.apiKey,
+          upstreamModel: upstream.model,
+          upstreamTimeoutMs: upstream.timeoutMs
+        });
+        return sendJson(response, 200, result, { "X-Aegis-Mode": "security-check" });
+      }
       if ((request.method === "POST" && (url.pathname === "/v1/chat/completions" || url.pathname === "/v1/responses"))) {
         const body = await readJson(request);
         if (url.pathname === "/v1/chat/completions") return await handleChat(request, response, body);
         return await handleResponses(request, response, body);
       }
-      if (["/v1/models", "/v1/chat/completions", "/v1/responses"].includes(url.pathname)) {
+      if (["/v1/models", "/v1/chat/completions", "/v1/responses", "/v1/security/check"].includes(url.pathname)) {
         return sendError(response, 405, "请求方法不支持。", "invalid_request_error", "method_not_allowed");
       }
       return sendError(response, 404, "接口不存在。", "invalid_request_error", "not_found");

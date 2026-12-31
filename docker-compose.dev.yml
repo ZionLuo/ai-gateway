@@ -102,6 +102,33 @@ services:
       start_period: 10s
     networks:
       - dev
+  # ---------------- SKT 免费模型适配器（OpenAI 兼容；仅 Docker 内网） ----------------
+  skt-adapter:
+    build:
+      context: ./skt-adapter
+      dockerfile: Dockerfile
+    container_name: skt-adapter-dev
+    restart: unless-stopped
+    environment:
+      PORT: "8787"
+      HOST: 0.0.0.0
+      AGENT_ID: b2c_core_agent
+      FORCE_ENGLISH: ${SKT_ADAPTER_FORCE_ENGLISH:-1}
+      TRANSLATE_TO: ${SKT_ADAPTER_TRANSLATE_TO-Chinese}
+      REQUEST_TIMEOUT_MS: ${SKT_ADAPTER_REQUEST_TIMEOUT_MS:-170000}
+      API_KEY: ${SKT_ADAPTER_API_KEY:-sk-dev-skt}
+    ports:
+      - "127.0.0.1:8787:8787"
+    expose:
+      - "8787"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-T", "5", "-O", "/dev/null", "http://127.0.0.1:8787/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 10s
+    networks:
+      - dev
 networks:
   dev:
     driver: bridge

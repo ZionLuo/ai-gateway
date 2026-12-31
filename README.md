@@ -75,6 +75,17 @@ node aegis-api/server.cjs
 
 接入 sub2api 时，在后台创建 OpenAI 兼容渠道：Base URL 填 `http://aegis-api:8789/v1`，API Key 填 `.env` 的 `AEGIS_API_KEY`，模型填 `aegis-pro`。
 
+## 免费体验模型（SKT 适配器）
+
+`skt-adapter/` 把 all.adot.ai 的匿名 agent 包成 OpenAI 兼容 API（模型 `b2c-core-agent`，默认「英文作答 → 翻成中文」）。
+
+- 生产 compose 只在 Docker 内网暴露 `skt-adapter:8787`，不映射宿主机、不加 Caddy 路由。
+- 在 sub2api 后台新建 OpenAI 兼容渠道：Base URL `http://skt-adapter:8787/v1`，API Key 填 `.env` 的 `SKT_ADAPTER_API_KEY`，模型填 `b2c-core-agent`。
+- 默认链路调用上游两次（英文回答 + 翻译成中文），实测单次 3–8s；适配器内部总超时 170s（`SKT_ADAPTER_REQUEST_TIMEOUT_MS`），渠道超时请设 180s 以上。
+- `SKT_ADAPTER_FORCE_ENGLISH=0` 会变成「上游原文直接翻中文」：实测翻译步会改写答案甚至翻错，不建议。
+- `SKT_ADAPTER_TRANSLATE_TO=` 留空则关闭翻译、直接返回上游原语言（英文/韩文不定）：最快且不改写，但语言混杂。
+- 上游是第三方匿名入口，不稳定，建议低并发、可随时停用。
+
 ## 自动部署（可选）
 
 在 GitHub 仓库 Settings → Secrets 添加：`SSH_HOST`、`SSH_USER`、`SSH_KEY`（专用 deploy key），
