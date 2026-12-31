@@ -17,6 +17,7 @@ scripts/healthcheck.sh    探活（/health），可接 cron 告警
 .github/workflows/deploy.yml  push main 自动部署（需配 SSH Secrets）
 docs/COMPLIANCE.md        境内对外合规清单（上线前必读）
 docs/PAYMENT.md           支付：支付宝官方直连（公钥模式）配置
+docs/PAYMENT-VIBEPAY.md   支付：即刻收（Vibe Pay）档位充值方案（个人可开）
 aegis-api/                只读防御模型增强层（OpenAI Chat + Responses API）
 log-review/               本地日志分析与复核工作台
 ```
@@ -96,6 +97,7 @@ node aegis-api/server.cjs
 - 加签方式选「公钥」，不要选「公钥证书」（sub2api 只支持公钥模式）；应用必须已上线、签约当面付 / 电脑网站支付 / 手机网站支付；沙箱密钥不能用。
 - 回调地址：`https://<DOMAIN>/api/v1/payment/webhook/alipay`（系统按站点域名自动生成，Caddy 已给 HTTPS）。
 - 完整步骤、支付流程、排错表：`docs/PAYMENT.md`。
+- 没有营业执照时：走支付宝「即刻收」（Vibe Pay 智能收款套件，个人账号可开）按档位充值，方案见 `docs/PAYMENT-VIBEPAY.md`；当前内置支付已关闭（`payment_enabled=false`）。
 
 ## 自动部署（可选）
 
